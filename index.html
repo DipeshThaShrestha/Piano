@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced Neon Synth Studio</title>
+    <style>
+        :root {
+            --bg-main: #070712;
+            --bg-panel: #111126;
+            --accent-cyan: #00f0ff;
+            --accent-pink: #ff007f;
+            --accent-purple: #9d4edd;
+            --text-muted: #78789d;
+        }
+
+        body {
+            background-color: var(--bg-main);
+            background-image: radial-gradient(circle at 50% 30%, rgba(0, 240, 255, 0.06) 0%, transparent 60%);
+            color: #fff;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        h1 {
+            margin: 0 0 5px 0;
+            font-size: 34px;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            background: linear-gradient(135deg, #ffffff, var(--accent-cyan));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        p.info {
+            margin: 0 0 25px 0;
+            color: var(--text-muted);
+            font-size: 15px;
+        }
+
+        .piano-container {
+            background: var(--bg-panel);
+            padding: 35px;
+            border-radius: 24px;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            box-shadow: 0 30px 60px rgba(0,0,0,0.6);
+            display: flex;
+            flex-direction: column;
+            gap: 30px;
+            position: relative;
+            max-width: 100%;
+        }
+
+        /* Upscaled Keyboard Layout */
+        .keyboard {
+            display: flex;
+            position: relative;
+            background: #020205;
+            padding: 6px;
+            border-radius: 12px;
+            height: 280px; /* Made taller */
+            width: fit-content;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.8);
+        }
+
+        .key {
+            cursor: pointer;
+            position: relative;
+            transition: background 0.1s, transform 0.05s, box-shadow 0.1s;
+        }
+
+        .key.white {
+            width: 65px; /* Widened from 50px */
+            height: 268px;
+            background: linear-gradient(to bottom, #f5f5fa 0%, #ffffff 100%);
+            border-radius: 0 0 8px 8px;
+            margin-right: 3px;
+            z-index: 1;
+            box-shadow: inset 0 0 8px rgba(0,0,0,0.15), 0 4px 6px rgba(0,0,0,0.2);
+        }
+
+        .key.white:last-child {
+            margin-right: 0;
+        }
+
+        .key.black {
+            width: 42px; /* Widened from 32px */
+            height: 165px; /* Taller sweet spot */
+            background: linear-gradient(to bottom, #14141f 0%, #2b2b3d 100%);
+            border-radius: 0 0 6px 6px;
+            margin-left: -21px; /* Center alignment offset adjustment */
+            margin-right: -21px;
+            z-index: 2;
+            box-shadow: 0 6px 12px rgba(0,0,0,0.5), inset 0 1px 2px rgba(255,255,255,0.1);
+        }
+
+        /* High Visibility Active Glow States */
+        .key.white.active {
+            background: linear-gradient(to bottom, #ffffff 0%, var(--accent-cyan) 100%);
+            box-shadow: 0 0 30px rgba(0, 240, 255, 0.6), inset 0 0 10px rgba(0,240,255,0.3);
+            transform: translateY(3px);
+            height: 265px;
+        }
+
+        .key.black.active {
+            background: linear-gradient(to bottom, #2b2b3d 0%, var(--accent-pink) 100%);
+            box-shadow: 0 0 30px rgba(255, 0, 127, 0.6);
+            transform: translateY(3px);
+            height: 162px;
+        }
+
+        .key-label {
+            position: absolute;
+            bottom: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 14px;
+            font-weight: 800;
+            color: #2b2b3d;
+            pointer-events: none;
+        }
+
+        .key.black .key-label {
+            color: #a5a5c5;
+            bottom: 12px;
+            font-size: 11px;
+        }
+
+        /* Control Center Panels Layout */
+        .dashboard-controls {
+            display: grid;
+            grid-template-columns: auto 1fr auto;
+            gap: 30px;
+            align-items: center;
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+            padding-top: 25px;
+        }
+
+        @media (max-width: 768px) {
+            .dashboard-controls {
+                grid-template-columns: 1fr;
+                gap: 20px;
+                text-align: center;
+            }
+            .synth-selector { justify-content: center; }
+            .extra-toggles { justify-content: center; }
+        }
+
+        .synth-selector {
+            display: flex;
+            gap: 8px;
+        }
+
+        .wave-btn, .ctrl-btn {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            color: var(--text-muted);
+            padding: 10px 18px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            transition: all 0.2s ease;
+        }
+
+        .wave-btn:hover, .ctrl-btn:hover {
+            color: #fff;
+            border-color: rgba(255,255,255,0.2);
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .wave-btn.active {
+            background: rgba(0, 240, 255, 0.1);
+            border-color: var(--accent-cyan);
+            color: var(--accent-cyan);
+            box-shadow: 0 0 12px rgba(0, 240, 255, 0.25);
+        }
+
+        .extra-toggles {
+            display: flex;
+            gap: 12px;
+        }
+
+        .ctrl-btn.active {
+            background: rgba(157, 78, 221, 0.15);
+            border-color: var(--accent-purple);
+            color: #d4a373;
+            color: var(--accent-purple);
+            box-shadow: 0 0 12px rgba(157, 78, 221, 0.3);
+        }
+
+        .status-readout {
+            font-size: 13px;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+        .highlight { color: var(--accent-cyan); }
+        .highlight-alt { color: var(--accent-purple); }
+    </style>
+</head>
+<body>
+
+    <h1>SYNTHESIS WAVE PIANO Pro</h1>
+    <p class="info">Advanced polyphonic browser synthesis studio engine layout.</p>
+
+    <div class="piano-container">
+        <!-- Interactive Big Keyboard View -->
+        <div class="keyboard" id="pianoKeyboard">
+            <div class="key white" data-note="C" data-key="KeyA"><span class="key-label">A</span></div>
+            <div class="key black" data-note="C#" data-key="KeyW"><span class="key-label">W</span></div>
+            <div class="key white" data-note="D" data-key="KeyS"><span class="key-label">S</span></div>
+            <div class="key black" data-note="D#" data-key="KeyE"><span class="key-label">E</span></div>
+            <div class="key white" data-note="E" data-key="KeyD"><span class="key-label">D</span></div>
+            <div class="key white" data-note="F" data-key="KeyF"><span class="key-label">F</span></div>
+            <div class="key black" data-note="F#" data-key="KeyR"><span class="key-label">R</span></div>
+            <div class="key white" data-note="G" data-key="KeyG"><span class="key-label">G</span></div>
+            <div class="key black" data-note="G#" data-key="KeyT"><span class="key-label">T</span></div>
+            <div class="key white" data-note="A" data-key="KeyH"><span class="key-label">H</span></div>
+            <div class="key black" data-note="A#" data-key="KeyY"><span class="key-label">Y</span></div>
+            <div class="key white" data-note="B" data-key="KeyJ"><span class="key-label">J</span></div>
+            <div class="key white" data-note="C+" data-key="KeyK"><span class="key-label">K</span></div>
+        </div>
+
+        <!-- System Controls Cluster -->
+        <div class="dashboard-controls">
+            <!-- Wave Matrix Selectors -->
+            <div class="synth-selector">
+                <button class="wave-btn active" data-wave="sine">Sine</button>
+                <button class="wave-btn" data-wave="triangle">Triangle</button>
+                <button class="wave-btn" data-wave="sawtooth">Sawtooth</button>
+                <button class="wave-btn" data-wave="square">Square</button>
+            </div>
+
+            <!-- Readout Status Center -->
+            <div class="status-readout">
+                Oscillator: <span class="highlight" id="waveLabel">SINE</span> | 
+                Octave: <span class="highlight" id="octaveLabel">4</span>
+            </div>
+
+            <!-- Utility Feature Toggles -->
+            <div class="extra-toggles">
+                <button class="ctrl-btn" id="octDownBtn" title="Shortcut: Z">Oct -</button>
+                <button class="ctrl-btn" id="octUpBtn" title="Shortcut: X">Oct +</button>
+                <button class="ctrl-btn" id="sustainBtn" title="Shortcut: Spacebar">Sustain [Off]</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Note base scale arrays mapping standard offsets
+        const NOTE_OFFSETS = {
+            "C": 0, "C#": 1, "D": 2, "D#": 3, "E": 4, "F": 5,
+            "F#": 6, "G": 7, "G#": 8, "A": 9, "A#": 10, "B": 11, "C+": 12
+        };
+
+        let audioCtx = null;
+        let activeWaveform = 'sine';
+        let currentOctave = 4;
+        let sustainActive = false;
+        const activeOscillators = {};
+
+        // Calculate frequency dynamically based on targeted active octave settings
+        function getFrequency(noteName) {
+            let offset = NOTE_OFFSETS[noteName];
+            let targetOctave = currentOctave;
+            
+            if (noteName === "C+") {
+                offset = 0;
+                targetOctave = currentOctave + 1;
+            }
+            
+            // Standard pitch calculation formulas (A4 = 440Hz baseline formula scale)
+            const noteIndex = offset + (targetOctave - 4) * 12;
+            return 440 * Math.pow(2, (noteIndex - 9) / 12);
+        }
+
+        function playNote(noteKey, noteName) {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+
+            if (activeOscillators[noteKey]) {
+                stopNote(noteKey, true); // Immediate cutoff if re-triggered instantly
+            }
+
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+
+            osc.type = activeWaveform;
+            osc.frequency.setValueAtTime(getFrequency(noteName), audioCtx.currentTime);
+
+            gainNode.gain.setValueAtTime(0.25, audioCtx.currentTime);
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            osc.start();
+
+            activeOscillators[noteKey] = {
+                oscillator: osc,
+                gain: gainNode
+            };
+        }
+
+        function stopNote(noteKey, forceImmediate = false) {
+            if (activeOscillators[noteKey]) {
+                const nodeGroup = activeOscillators[noteKey];
+                // Apply long tail release time envelope if sustain setting is active
+                const releaseTime = (sustainActive && !forceImmediate) ? 1.2 : 0.08;
+                
+                nodeGroup.gain.gain.setValueAtTime(nodeGroup.gain.gain.value, audioCtx.currentTime);
+                nodeGroup.gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + releaseTime);
+                
+                setTimeout(() => {
+                    try {
+                        nodeGroup.oscillator.stop();
+                        nodeGroup.oscillator.disconnect();
+                    } catch(e){}
+                }, releaseTime * 1000);
+
+                delete activeOscillators[noteKey];
+            }
+        }
+
+        // Global Parameters Modification Routers
+        function changeOctave(direction) {
+            currentOctave = Math.max(2, Math.min(6, currentOctave + direction));
+            document.getElementById('octaveLabel').innerText = currentOctave;
+        }
+
+        function toggleSustain() {
+            sustainActive = !sustainActive;
+            const btn = document.getElementById('sustainBtn');
+            if (sustainActive) {
+                btn.classList.add('active');
+                btn.innerText = "Sustain [On]";
+            } else {
+                btn.classList.remove('active');
+                btn.innerText = "Sustain [Off]";
+                // Instantly clean hanging notes if sustain is cut off manually
+                Object.keys(activeOscillators).forEach(key => stopNote(key, true));
+            }
+        }
+
+        // UI Event Listeners Wire Up
+        const keys = document.querySelectorAll('.key');
+        keys.forEach(key => {
+            const noteName = key.getAttribute('data-note');
+            const noteKey = key.getAttribute('data-key');
+
+            key.addEventListener('mousedown', () => {
+                key.classList.add('active');
+                playNote(noteKey, noteName);
+            });
+
+            const releaseHandler = () => {
+                key.classList.remove('active');
+                stopNote(noteKey);
+            };
+
+            key.addEventListener('mouseup', releaseHandler);
+            key.addEventListener('mouseleave', releaseHandler);
+
+            key.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                key.classList.add('active');
+                playNote(noteKey, noteName);
+            });
+            key.addEventListener('touchend', releaseHandler);
+        });
+
+        // Oscillator Toggles Click Triggers
+        document.querySelectorAll('.wave-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.wave-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                activeWaveform = btn.getAttribute('data-wave');
+                document.getElementById('waveLabel').innerText = activeWaveform.toUpperCase();
+            });
+        });
+
+        // Click Controls linking to utility functions
+        document.getElementById('octDownBtn').addEventListener('click', () => changeOctave(-1));
+        document.getElementById('octUpBtn').addEventListener('click', () => changeOctave(1));
+        document.getElementById('sustainBtn').addEventListener('click', toggleSustain);
+
+        // Map Hardware PC Key Triggers
+        window.addEventListener('keydown', (e) => {
+            if (e.repeat) return;
+            
+            if (e.code === "KeyZ") { changeOctave(-1); return; }
+            if (e.code === "KeyX") { changeOctave(1); return; }
+            if (e.code === "Space") { e.preventDefault(); toggleSustain(); return; }
+
+            const targetKey = document.querySelector(`.key[data-key="${e.code}"]`);
+            if (targetKey) {
+                targetKey.classList.add('active');
+                playNote(e.code, targetKey.getAttribute('data-note'));
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === "Space") return;
+            const targetKey = document.querySelector(`.key[data-key="${e.code}"]`);
+            if (targetKey) {
+                targetKey.classList.remove('active');
+                stopNote(e.code);
+            }
+        });
+    </script>
+</body>
+</html>
